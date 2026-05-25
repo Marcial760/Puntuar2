@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>Valoración · Carlota</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#1C1C24;
+  --surface:rgba(255,255,255,0.08);
+  --border:rgba(255,255,255,0.13);
+  --rose:#F0A0B4;--rose-dim:#A05068;--rose-glow:rgba(240,160,180,0.22);
+  --gold:#E0B870;
+  --text:#F7F4F0;--text-muted:#C0BCC8;--text-dim:#787488;
+}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);font-family:'Outfit',sans-serif;color:var(--text);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;}
+
+/* ── FULLSCREEN BG ── */
+#bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none;}
+#bg-a,#bg-b{
+  position:absolute;inset:0;
+  background-size:cover;background-position:center center;
+  transition:opacity 1s cubic-bezier(.4,0,.2,1);
+}
+/* Cinematic gradient overlay – darker bottom for panel readability */
+#bg-a::after,#bg-b::after{
+  content:'';position:absolute;inset:0;
+  background:
+    linear-gradient(180deg,
+      rgba(10,10,18,0.42) 0%,
+      rgba(10,10,18,0.10) 30%,
+      rgba(10,10,18,0.10) 55%,
+      rgba(10,10,18,0.78) 80%,
+      rgba(10,10,18,0.95) 100%);
+}
+#bg-layer::after{
+  content:'';position:absolute;inset:0;
+  background-image:radial-gradient(circle,rgba(255,255,255,0.018) 1px,transparent 1px);
+  background-size:28px 28px;pointer-events:none;
+}
+
+/* ── WELCOME ── */
+#screen-welcome{position:fixed;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;padding:32px 28px;z-index:10;
+  text-align:center;overflow-y:auto;animation:fadeIn .6s ease both;}
+.welcome-tag{font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--rose);
+  font-weight:600;border:1px solid var(--rose-dim);border-radius:20px;
+  padding:5px 16px;margin-bottom:24px;display:inline-block;}
+.welcome-name{font-family:'Cormorant Garamond',serif;
+  font-size:clamp(3rem,14vw,5rem);font-weight:600;line-height:.95;
+  letter-spacing:-1px;margin-bottom:28px;}
+.welcome-name em{font-style:italic;color:var(--rose);}
+.welcome-subtitle{font-size:14px;color:var(--text-muted);line-height:1.7;
+  max-width:300px;margin:0 auto 8px;}
+.welcome-msg{background:rgba(14,14,20,0.75);backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,0.12);border-left:3px solid var(--rose);
+  border-radius:12px;padding:16px 20px;font-size:13px;color:var(--text-muted);
+  line-height:1.75;max-width:380px;text-align:left;margin-bottom:32px;}
+.welcome-msg strong{color:var(--text);}
+.btn-start{background:var(--rose);color:#1C1C24;border:none;border-radius:50px;
+  padding:16px 48px;font-family:'Outfit',sans-serif;font-size:15px;font-weight:600;
+  cursor:pointer;transition:all .2s cubic-bezier(.34,1.56,.64,1);
+  box-shadow:0 0 40px var(--rose-glow);}
+.btn-start:hover{transform:scale(1.05);box-shadow:0 0 56px rgba(240,160,180,0.35);}
+.btn-start:active{transform:scale(.97);}
+
+/* ── RATING – true fullscreen ── */
+#screen-rating{
+  position:fixed;inset:0;display:none;flex-direction:column;
+  align-items:stretch;justify-content:space-between;z-index:10;
+}
+
+/* progress bar */
+.progress-track{position:fixed;top:0;left:0;right:0;height:3px;
+  background:rgba(255,255,255,0.12);z-index:20;}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--rose-dim),var(--rose));
+  transition:width .5s cubic-bezier(.4,0,.2,1);
+  box-shadow:0 0 10px var(--rose);border-radius:0 3px 3px 0;}
+
+/* counter */
+.counter-pill{position:fixed;top:12px;right:14px;z-index:21;
+  background:rgba(0,0,0,0.55);backdrop-filter:blur(10px);
+  border:1px solid rgba(255,255,255,0.14);border-radius:20px;
+  padding:4px 13px;font-size:11px;color:rgba(255,255,255,0.50);letter-spacing:.5px;}
+.counter-pill span{color:var(--rose);font-weight:600;}
+
+/* ── CENTER TITLE BLOCK (like the example) ── */
+.aspect-center{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  padding:60px 24px 0;pointer-events:none;
+}
+.aspect-name-box{
+  background:rgba(10,10,18,0.62);
+  backdrop-filter:blur(18px);
+  -webkit-backdrop-filter:blur(18px);
+  border-radius:16px;
+  padding:22px 32px 18px;
+  text-align:center;
+  max-width:520px;width:90%;
+  border:1px solid rgba(255,255,255,0.08);
+}
+.aspect-name{
+  font-family:'Cormorant Garamond',serif;
+  font-size:clamp(2.4rem,9vw,4.2rem);
+  font-weight:600;
+  color:#F7F4F0;
+  letter-spacing:-.5px;
+  line-height:1.1;
+  margin-bottom:8px;
+}
+.aspect-hint{
+  font-size:clamp(12px,3.2vw,15px);
+  color:rgba(200,196,210,0.80);
+  font-weight:300;
+  letter-spacing:.2px;
+}
+
+/* ── BOTTOM MOON PANEL ── */
+.rating-panel{
+  padding:18px 16px 32px;
+  display:flex;flex-direction:column;align-items:center;gap:0;
+}
+.panel-inner{
+  background:rgba(10,10,18,0.72);
+  backdrop-filter:blur(20px);
+  -webkit-backdrop-filter:blur(20px);
+  border:1px solid rgba(255,255,255,0.12);
+  border-radius:60px;
+  padding:12px 20px 10px;
+  display:flex;align-items:center;gap:4px;
+}
+.star-btn{
+  background:none;border:none;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;
+  padding:4px 8px;transition:transform .15s;
+}
+.star-btn:active,.star-btn.hovered{transform:scale(1.20);}
+.star-circle{
+  width:clamp(54px,13vw,72px);height:clamp(54px,13vw,72px);
+  border-radius:50%;
+  border:2px solid rgba(255,255,255,0.22);
+  display:flex;align-items:center;justify-content:center;
+  font-size:clamp(28px,6.5vw,38px);
+  transition:border-color .15s, background .15s, box-shadow .15s;
+  background:rgba(0,0,0,0.40);
+}
+.star-btn.hovered .star-circle,
+.star-btn.selected .star-circle{
+  border-color:var(--rose);
+  background:rgba(240,160,180,0.18);
+  box-shadow:0 0 18px rgba(240,160,180,0.30);
+}
+.star-num{font-size:10px;color:rgba(255,255,255,0.38);margin-top:5px;font-weight:500;}
+.star-btn.hovered .star-num,.star-btn.selected .star-num{color:var(--rose);}
+
+.prev-scores{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;
+  min-height:22px;margin-top:10px;padding:0 20px;}
+.prev-chip{
+  background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.11);
+  border-radius:20px;padding:3px 11px;
+  font-size:10px;color:rgba(255,255,255,0.42);
+  animation:chipIn .3s ease both;
+}
+@keyframes chipIn{from{opacity:0;transform:scale(.8);}to{opacity:1;transform:scale(1);}}
+
+/* ── RESULTS – full dark bg ── */
+#screen-result{
+  position:fixed;inset:0;display:none;flex-direction:column;
+  align-items:center;z-index:30;
+  background:#0E0E14;
+  overflow-y:auto;padding:24px 16px 40px;
+}
+.result-header{text-align:center;padding:20px 0 16px;flex-shrink:0;}
+.result-emoji{font-size:36px;margin-bottom:8px;}
+.result-title{font-family:'Cormorant Garamond',serif;font-size:2.2rem;
+  font-weight:700;color:var(--rose);margin-bottom:4px;}
+.result-subtitle{font-size:13px;color:var(--text-muted);}
+
+.scores-grid{width:100%;max-width:500px;display:flex;flex-direction:column;
+  gap:2px;margin:8px 0 20px;flex:1;}
+.score-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;}
+.score-row:nth-child(odd){background:rgba(255,255,255,0.04);}
+.score-label{flex:1;font-size:13px;color:var(--text-muted);}
+.score-label.high{color:var(--gold);font-weight:600;}
+.score-dots{display:flex;gap:4px;}
+.dot{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,0.14);}
+.dot.filled{background:var(--rose);}
+.dot.gold{background:var(--gold);}
+.score-num{font-family:'Cormorant Garamond',serif;font-size:20px;font-weight:700;
+  color:var(--rose);width:22px;text-align:right;flex-shrink:0;}
+.score-num.high{color:var(--gold);}
+
+.actions{width:100%;max-width:500px;display:flex;flex-direction:column;gap:10px;flex-shrink:0;}
+.btn-pdf{padding:16px;background:var(--rose);color:#1C1C24;border:none;border-radius:14px;
+  font-family:'Outfit',sans-serif;font-size:15px;font-weight:600;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:10px;transition:all .2s;
+  box-shadow:0 0 28px var(--rose-glow);}
+.btn-pdf:hover{transform:translateY(-2px);box-shadow:0 8px 36px rgba(240,160,180,.35);}
+.btn-wa{padding:16px;background:#25D366;color:white;border:none;border-radius:14px;
+  font-family:'Outfit',sans-serif;font-size:15px;font-weight:600;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:10px;transition:all .2s;}
+.btn-wa:hover{background:#1ebe5b;transform:translateY(-2px);}
+.btn-redo{padding:14px;background:transparent;color:var(--text-muted);
+  border:1px solid rgba(255,255,255,0.12);border-radius:14px;
+  font-family:'Outfit',sans-serif;font-size:14px;cursor:pointer;transition:all .2s;}
+.btn-redo:hover{border-color:var(--rose);color:var(--rose);}
+
+/* Transitions */
+.slide-out-left{animation:slideOutLeft .25s ease forwards;}
+.slide-in-right{animation:slideInRight .30s ease forwards;}
+@keyframes slideOutLeft{to{opacity:0;transform:translateX(-44px);}from{opacity:1;transform:translateX(0);}}
+@keyframes slideInRight{from{opacity:0;transform:translateX(44px);}to{opacity:1;transform:translateX(0);}}
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+</style>
+</head>
+<body>
+
+<div id="bg-layer">
+  <div id="bg-a"></div>
+  <div id="bg-b" style="opacity:0"></div>
+</div>
+
+<!-- WELCOME -->
+<div id="screen-welcome">
+  <div class="welcome-tag">Valoración personal</div>
+  <div class="welcome-name">Car<em>lota</em></div>
+  <div class="welcome-subtitle">20 aspectos &middot; Puntuación del 1 al 5</div>
+  <div class="welcome-msg">
+    <strong>Hola 💛</strong><br>
+    Tenéis que puntuarme del <strong>1 al 5</strong>, uno siendo <em>nada</em> y 5 siendo <em>mucho</em>.
+    Porfa es importante para mí — máxima sinceridad posible, es para un trabajo y sobretodo
+    para mí misma para ver cómo me veis las personas que me quieren y los menos allegados también.
+  </div>
+  <button class="btn-start" onclick="startRating()">Empezar a valorar &rarr;</button>
+</div>
+
+<!-- RATING -->
+<div id="screen-rating">
+  <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+  <div class="counter-pill">Aspecto <span id="current-num">1</span>&nbsp;/ 20</div>
+
+  <!-- Centered title overlay (like the example image) -->
+  <div class="aspect-center" id="aspect-center">
+    <div class="aspect-name-box">
+      <div class="aspect-name" id="aspect-name">Responsable</div>
+      <div class="aspect-hint" id="aspect-hint">Cumple sus compromisos y obligaciones</div>
+    </div>
+  </div>
+
+  <!-- Bottom moon rating panel -->
+  <div class="rating-panel" id="rating-panel">
+    <div class="panel-inner" id="stars-row"></div>
+    <div class="prev-scores" id="prev-scores"></div>
+  </div>
+</div>
+
+<!-- RESULTS – dark background -->
+<div id="screen-result">
+  <div class="result-header">
+    <div class="result-emoji">&#10024;</div>
+    <div class="result-title">Valoración completa</div>
+    <div class="result-subtitle">Gracias por tu sinceridad &middot; <strong>Carlota</strong></div>
+  </div>
+  <div class="scores-grid" id="scores-grid"></div>
+  <div class="actions">
+    <button class="btn-pdf" onclick="generatePDF()">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M12 15V3m0 12l-4-4m4 4l4-4M2 17l.621 2.485A2 2 0 004.561 21h14.878a2 2 0 001.94-1.515L22 17"/>
+      </svg>
+      Descargar PDF
+    </button>
+    <button class="btn-wa" onclick="shareWhatsApp()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="white">
+        <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/>
+      </svg>
+      Compartir enlace por WhatsApp
+    </button>
+    <button class="btn-redo" onclick="restartAll()">Volver a puntuar desde el inicio</button>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════
+//  PASTE YOUR 20 BASE64 IMAGES HERE  (replace the empty strings)
+//  Order: 01 Responsable, 02 Madura, 03 Empática … 20 Tímida
+// ══════════════════════════════════════════════════════
+const IMG = Array.from({length:20}, () => ``);
+
+// ── Aspects (20) ──────────────────────────────────────
+const ASPECTS = [
+  {name:"Responsable",            hint:"Cumple sus compromisos y obligaciones"},
+  {name:"Madura",                 hint:"Actúa con reflexión y criterio propio"},
+  {name:"Empática",               hint:"Entiende y comparte los sentimientos ajenos"},
+  {name:"Sensible",               hint:"Percibe y siente profundamente lo que la rodea"},
+  {name:"Valiente",               hint:"Se enfrenta a sus miedos y los supera"},
+  {name:"Trabajadora",            hint:"Se esfuerza y es constante en sus tareas"},
+  {name:"Independiente",          hint:"Se vale por sí misma y toma sus propias decisiones"},
+  {name:"Introvertida",           hint:"Recarga energía en la soledad y la reflexión"},
+  {name:"Sociable",               hint:"Disfruta y cuida las relaciones con los demás"},
+  {name:"Asertiva",               hint:"Expresa sus opiniones con claridad y respeto"},
+  {name:"Insegura",               hint:"Duda de sus capacidades en ciertos momentos"},
+  {name:"Organizada",             hint:"Mantiene orden y planifica bien"},
+  {name:"Ambiciosa",              hint:"Tiene metas claras y lucha por ellas"},
+  {name:"Honesta",                hint:"Dice la verdad aunque duela"},
+  {name:"Líder",                  hint:"Sabe guiar e inspirar a otros"},
+  {name:"Determinada",            hint:"Va a por sus objetivos sin rendirse"},
+  {name:"Vulnerable",             hint:"Se permite mostrarse en su lado más frágil y auténtico"},
+  {name:"Exigente consigo misma", hint:"Se pone el listón muy alto a sí misma"},
+  {name:"Impulsiva",              hint:"Actúa a veces sin reflexionar antes"},
+  {name:"Tímida",                 hint:"Le cuesta abrirse o destacar en ciertos contextos"}
+];
+
+const SCALE_ICONS = ["🌑","🌒","🌓","🌔","🌕"];
+const LINK = window.location.href;
+let currentIdx = 0, scores = [], transitioning = false, bgActive = 'a';
+
+// ── Background crossfade ───────────────────────────────
+function setBg(url) {
+  const a = document.getElementById('bg-a');
+  const b = document.getElementById('bg-b');
+  const next = bgActive === 'a' ? b : a;
+  const curr = bgActive === 'a' ? a : b;
+  if (url) next.style.backgroundImage = `url('${url}')`;
+  next.style.opacity = '1';
+  setTimeout(() => { curr.style.opacity = '0'; }, 60);
+  bgActive = bgActive === 'a' ? 'b' : 'a';
+}
+
+// ── Start ─────────────────────────────────────────────
+function startRating() {
+  document.getElementById('screen-welcome').style.display = 'none';
+  document.getElementById('screen-rating').style.display = 'flex';
+  renderAspect(0, false);
+}
+
+// ── Render one aspect ──────────────────────────────────
+function renderAspect(idx, animate) {
+  currentIdx = idx;
+  if (IMG[idx]) setBg(IMG[idx]);
+
+  document.getElementById('progress-fill').style.width = ((idx / 20) * 100) + '%';
+  document.getElementById('current-num').textContent = idx + 1;
+  document.getElementById('aspect-name').textContent = ASPECTS[idx].name;
+  document.getElementById('aspect-hint').textContent = ASPECTS[idx].hint;
+
+  if (animate) {
+    ['aspect-center','rating-panel'].forEach(id => {
+      const el = document.getElementById(id);
+      el.classList.add('slide-in-right');
+      el.addEventListener('animationend', () => el.classList.remove('slide-in-right'), {once:true});
+    });
+  }
+
+  buildStars();
+  updateChips();
+}
+
+// ── Moon buttons ───────────────────────────────────────
+function buildStars() {
+  const row = document.getElementById('stars-row');
+  row.innerHTML = '';
+  for (let v = 1; v <= 5; v++) {
+    const btn = document.createElement('button');
+    btn.className = 'star-btn';
+    btn.innerHTML = `<div class="star-circle">${SCALE_ICONS[v-1]}</div><div class="star-num">${v}</div>`;
+    btn.addEventListener('mouseenter', () => highlight(v));
+    btn.addEventListener('mouseleave', () => highlight(0));
+    btn.addEventListener('click', () => choose(v));
+    btn.addEventListener('touchstart', (e) => { e.preventDefault(); choose(v); }, {passive:false});
+    row.appendChild(btn);
+  }
+}
+
+function highlight(val) {
+  document.querySelectorAll('.star-btn').forEach((btn, i) => {
+    btn.classList.toggle('hovered', i < val);
+  });
+}
+
+function choose(val) {
+  if (transitioning) return;
+  transitioning = true;
+
+  // Animate selected button
+  const btns = document.querySelectorAll('.star-btn');
+  btns.forEach((b,i) => b.classList.toggle('selected', i < val));
+
+  setTimeout(() => {
+    scores[currentIdx] = val;
+
+    if (currentIdx < 19) {
+      ['aspect-center','rating-panel'].forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.add('slide-out-left');
+        el.addEventListener('animationend', () => {
+          el.classList.remove('slide-out-left');
+        }, {once:true});
+      });
+      setTimeout(() => {
+        renderAspect(currentIdx + 1, true);
+        transitioning = false;
+      }, 270);
+    } else {
+      showResults();
+      transitioning = false;
+    }
+  }, 280);
+}
+
+// ── Previous score chips ──────────────────────────────
+function updateChips() {
+  const wrap = document.getElementById('prev-scores');
+  wrap.innerHTML = '';
+  const start = Math.max(0, currentIdx - 4);
+  for (let i = start; i < currentIdx; i++) {
+    const chip = document.createElement('div');
+    chip.className = 'prev-chip';
+    chip.textContent = `${ASPECTS[i].name.split(' ')[0]}: ${scores[i]}`;
+    wrap.appendChild(chip);
+  }
+}
+
+// ── Results screen ────────────────────────────────────
+function showResults() {
+  // Hide bg layer – results use solid dark bg
+  document.getElementById('bg-layer').style.opacity = '0';
+  document.getElementById('screen-rating').style.display = 'none';
+  const res = document.getElementById('screen-result');
+  res.style.display = 'flex';
+
+  const grid = document.getElementById('scores-grid');
+  grid.innerHTML = '';
+  ASPECTS.forEach((a, i) => {
+    const s = scores[i];
+    const isHigh = s >= 4;
+    const row = document.createElement('div');
+    row.className = 'score-row';
+    const dotsHtml = [1,2,3,4,5].map(d =>
+      `<div class="dot ${d<=s?(isHigh?'gold':'filled'):''}"></div>`
+    ).join('');
+    row.innerHTML = `
+      <div class="score-label${isHigh?' high':''}">${String(i+1).padStart(2,'0')}. ${a.name}</div>
+      <div class="score-dots">${dotsHtml}</div>
+      <div class="score-num${isHigh?' high':''}">${s}</div>`;
+    grid.appendChild(row);
+  });
+}
+
+// ── PDF ───────────────────────────────────────────────
+function generatePDF() {
+  const {jsPDF} = window.jspdf;
+  const doc = new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const W=210,pH=297,M=16,U=W-M*2;
+  const BG=[14,14,20],SURF=[28,28,40];
+  const ROSE=[240,160,180],GOLD=[224,184,112];
+  const TEXT=[247,244,240],MUTED=[192,188,200],BRD=[48,48,66];
+
+  doc.setFillColor(...BG); doc.rect(0,0,W,pH,'F');
+  doc.setFillColor(...SURF); doc.roundedRect(M,10,U,44,4,4,'F');
+  doc.setFillColor(...ROSE); doc.roundedRect(M,10,3,44,2,2,'F');
+  doc.setDrawColor(...ROSE); doc.setLineWidth(0.5); doc.roundedRect(M,10,U,44,4,4,'S');
+  doc.setFont('helvetica','bold'); doc.setFontSize(24); doc.setTextColor(...ROSE);
+  doc.text('CARLOTA',M+8,27);
+  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(...MUTED);
+  doc.text('Valoración personal',M+8,35);
+  const fecha=new Date().toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});
+  doc.setFontSize(8); doc.text(fecha,W-M-2,19,{align:'right'});
+  doc.setFontSize(8); doc.setTextColor(...MUTED);
+  doc.text('20 aspectos valorados del 1 al 5',W-M-2,27,{align:'right'});
+
+  let y=62; const RH=10.2,BX=M+U*0.58,
+  doc.setFontSize(10); doc.setTextColor(...TEXT);
+  doc.text('Aspectos valorados:',M+2,y);
+  y+=6;
+
+  ASPECTS.forEach((a,i) => {
+    const s=scores[i];
+    const isHigh=s>=4;
+    doc.setFillColor(...(isHigh?GOLD:ROSE));
+    doc.roundedRect(BX,y,U*0.42,RH,2,2,'F');
+    doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(...TEXT);
+    doc.text(`${String(i+1).padStart(2,'0')}. ${a.name}`,M+2,y+RH/2+1,{baseline:'middle'});
+    doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(...MUTED);
+    doc.text(a.hint,M+2,y+RH+3);
+
+    doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(...(isHigh?GOLD:ROSE));
+    doc.text(s.toString(),BX+U*0.42/2,y+RH/2+1,{align:'center',baseline:'middle'});
+
+    y+=RH+12;
+    if (y>pH-M-20) {
+      doc.addPage();
+      y=M+10;
+    }
+  });
+
+  doc.save('valoracion-carlota.pdf');
+}
+
+// ── WhatsApp share ────────────────────────────────────
+function shareWhatsApp() {
+  const msg = encodeURIComponent(`¡He completado mi valoración personal! 💛\\n\\n${LINK}`);
+  window.open(`https://wa.me/?text=${msg}`,'_blank');
+}
+
+// ── Restart ───────────────────────────────────────────
+function restartAll() {
+  currentIdx=0; scores=[];
+  document.getElementById('bg-layer').style.opacity='1';
+  document.getElementById('screen-result').style.display='none';
+  document.getElementById('screen-rating').style.display='none';
+  document.getElementById('screen-welcome').style.display='flex';
+  renderAspect(0,false);
+}
+</script>
+</body>
+</html>
